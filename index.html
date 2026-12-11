@@ -80,7 +80,10 @@
      分钟级"真实时"核对目前只有国内云函数可行（scripts/proxy_wsgi.py）；
      Cloudflare Workers 不行——实测福彩官网拦截其境外出口 IP（取数 403），
      workers.dev 域名在大陆又被 DNS 污染，详见 cloudflare/README.md。 -->
-<!-- <script>window.LIVE_PROXY = 'https://lottery-proxy-utlmmbaooz.cn-shanghai.fcapp.run';</script> -->
+<!-- 启用实时核对：把新云函数域名填到下面这一行（留空 = 暂不启用）。
+     临时验证可不改文件：index.html?proxy=https%3A%2F%2F<域名>
+     旧域名 lottery-proxy-utlmmbaooz.cn-shanghai.fcapp.run 已失效，勿再使用。 -->
+<script>window.LIVE_PROXY = ''; // 例：'https://xxx.fcapp.run'；?proxy= 参数优先级更高</script>
 <script src="js/live.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/app.js"></script>

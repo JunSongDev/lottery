@@ -36,6 +36,8 @@
  *     只有重试全部失败才算"这次没核对上"（网络抖动、偶发超时都能自愈）；
  *   · 结果按玩法缓存 10 分钟（sessionStorage），避免每次刷新都打接口；
  *     只有"成功"的结果才进缓存，失败不会留下脏缓存，下次加载会重新拉；
+ *     但"缓存没过期"不等于"数据没过期"：本地数据落后于最近开奖日时
+ *     一律忽略缓存、强制核对，避免把旧一期报成"已是最新"（详见 sync()）；
  *   · 只补最新、只改与官方不一致的期，历史数据不会被"缩水"。
  * ============================================================ */
 (function (root) {
@@ -537,6 +539,17 @@
     return d ? { issue: d.i, date: d.d, total: all.length } : null;
   }
 
+  // 本地数据是否已落后于"最近一个应该已开奖的日期"。
+  // 会话缓存没过期 ≠ 数据没过期：开奖后旧缓存里的结果会把页面报成
+  // "已是最新"，所以缓存命中也要先过这一关，过期就强制重新核对。
+  function isStale(kind) {
+    var need = lastDrawDate ? lastDrawDate(kind) : '';
+    if (!need) return false;
+    var all = LC.draws(kind);
+    var d = all[all.length - 1];
+    return !d || String(d.d || '') < need;
+  }
+
   function sync(kind, done) {
     var src = SOURCES[kind];
     function finish(res) {
@@ -549,11 +562,13 @@
     }
 
     var hit = cacheGet(kind);
-    if (hit) {
+    // 缓存没过期不代表数据没过期：开奖后旧缓存必须让位给重新核对
+    if (hit && !isStale(kind)) {
       var r0 = LC.patchDraws(kind, hit.rows);
       finish({
         ok: true, kind: kind, label: src.label, fromCache: true, via: 'cache', at: hit.at,
-        tries: 0, added: r0.added, fixed: r0.fixed, latest: latestOf(kind)
+        tries: 0, added: r0.added, fixed: r0.fixed, latest: latestOf(kind),
+        stale: isStale(kind)
       });
       return;
     }
@@ -564,7 +579,8 @@
       finish({
         ok: true, kind: kind, label: out.label || src.label, fromCache: false,
         via: out.via, at: Date.now(),
-        tries: out.tries, added: r.added, fixed: r.fixed, latest: latestOf(kind)
+        tries: out.tries, added: r.added, fixed: r.fixed, latest: latestOf(kind),
+        stale: isStale(kind)
       });
     }, function (err) {
       finish({

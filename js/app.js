@@ -2562,8 +2562,10 @@
     var name = LC.cfg(res.kind).name;
     if (!res.ok) return '<b>' + name + '</b> 未取到';
     var d = res.latest && res.latest.date ? res.latest.date : '—';
+    // 核对本身成功、但拿回来的数据仍早于最近开奖日时，不能报"已是最新"
     var tail = res.added ? '新增 ' + res.added + ' 期'
-      : (res.fixed ? '修正 ' + res.fixed + ' 期' : '已是最新');
+      : (res.fixed ? '修正 ' + res.fixed + ' 期'
+      : (res.stale ? '数据可能未更新' : '已是最新'));
     // 标出这条数据是从哪条链路来的，便于判断"是不是走了本地代理"
     var via = res.via === 'proxy' ? '本地代理'
       : (res.via === 'mirror' ? 'GitHub 镜像'
