@@ -881,7 +881,12 @@
 
   // 云端同步区块（GitHub 仓库 data/records.json）：token 只存本机，不进仓库
   var syncStatus = '';
+  var syncStatusKind = '';      // '' / 'ok' / 'fail' / 'busy'
   var syncBusy = false;
+  function setSyncStatus(text, kind) {
+    syncStatus = text || '';
+    syncStatusKind = kind || '';
+  }
   function syncBoxHtml() {
     if (!window.LRSync) return '';
     var has = window.LRSync.hasToken();
@@ -900,7 +905,8 @@
       '<button class="btn-primary" id="btn-gh-sync"' + (syncBusy ? ' disabled' : '') + '>' +
       (syncBusy ? '同步中…' : '一键同步') + '</button>' +
       '</div>' +
-      (syncStatus ? '<p class="rec-sync-status">' + esc(syncStatus) + '</p>' : '') +
+      (syncStatus ? '<p class="rec-sync-status ' + esc(syncStatusKind) + '">' +
+        esc(syncStatus) + '</p>' : '') +
       '</div>';
   }
 
@@ -959,53 +965,6 @@
         refreshRecords();
       });
     }
-    var save = $('#btn-gh-save', el);
-    if (save) save.addEventListener('click', function () {
-      var inp = $('#gh-token', el);
-      var v = inp ? inp.value.trim() : '';
-      if (!v) {
-        syncStatus = '请先填写 GitHub Token（输入框不会显示已保存的 Token）。';
-        refreshRecords();
-        return;
-      }
-      var ok = window.LRSync && window.LRSync.setToken(v);
-      syncStatus = ok ? 'Token 已保存在本机浏览器。' : '无法保存 Token（浏览器存储不可用）。';
-      if (inp) inp.value = '';
-      refreshRecords();
-    });
-    var sync = $('#btn-gh-sync', el);
-    if (sync) sync.addEventListener('click', function () {
-      if (!window.LRSync) return;
-      var inp = $('#gh-token', el);
-      var v = inp ? inp.value.trim() : '';
-      // 输入框有值：视为新填入的 Token，先保存再用它同步；留空则沿用本机已保存的
-      if (v) {
-        if (!window.LRSync.setToken(v)) {
-          syncStatus = '无法保存 Token（浏览器存储不可用）。';
-          refreshRecords();
-          return;
-        }
-        if (inp) inp.value = '';
-      }
-      if (!window.LRSync.hasToken()) {
-        syncStatus = '同步前必须先填写 GitHub Token。';
-        refreshRecords();
-        return;
-      }
-      syncBusy = true;
-      syncStatus = '正在同步…';
-      refreshRecords();
-      window.LRSync.push().then(function (r) {
-        syncBusy = false;
-        syncStatus = '同步完成：云端共 ' + r.total + ' 条（已按推荐日期 + 号码去重）。';
-        refreshRecords();
-      }, function (err) {
-        syncBusy = false;
-        var msg = (err && err.message) || '同步失败';
-        syncStatus = '同步失败：' + msg + (err && err.auth ? '（请检查 Token 是否有效、是否勾选本仓库 Contents 权限）' : '');
-        refreshRecords();
-      });
-    });
     bindRecordsEvents(el);
   }
 
@@ -1025,6 +984,62 @@
     if (!el || !el.addEventListener) return;
     el.addEventListener('click', function (e) {
       var t = e.target;
+      // 同步区按钮走容器委托：refreshRecords() 会重建 .page-scroll 内的 DOM，
+      // 直接绑在按钮上的监听会随重建丢失，导致"点了没反应"
+      var save = t.closest && t.closest('#btn-gh-save');
+      if (save) {
+        e.stopPropagation();
+        var inp = $('#gh-token', el);
+        var v = inp ? inp.value.trim() : '';
+        if (!v) {
+          setSyncStatus('请先填写 GitHub Token（输入框不会显示已保存的 Token）。', 'fail');
+          refreshRecords();
+          return;
+        }
+        var ok = window.LRSync && window.LRSync.setToken(v);
+        setSyncStatus(ok ? 'Token 已保存在本机浏览器，现在可以点「一键同步」。'
+          : '无法保存 Token（浏览器存储不可用）。', ok ? 'ok' : 'fail');
+        if (inp) inp.value = '';
+        refreshRecords();
+        return;
+      }
+      var sync = t.closest && t.closest('#btn-gh-sync');
+      if (sync) {
+        e.stopPropagation();
+        if (syncBusy || !window.LRSync) return;
+        var inp2 = $('#gh-token', el);
+        var v2 = inp2 ? inp2.value.trim() : '';
+        // 输入框有值：视为新填入的 Token，先保存再用它同步；留空则沿用本机已保存的
+        if (v2) {
+          if (!window.LRSync.setToken(v2)) {
+            setSyncStatus('无法保存 Token（浏览器存储不可用）。', 'fail');
+            refreshRecords();
+            return;
+          }
+          if (inp2) inp2.value = '';
+        }
+        if (!window.LRSync.hasToken()) {
+          setSyncStatus('同步前必须先填写 GitHub Token。', 'fail');
+          refreshRecords();
+          return;
+        }
+        syncBusy = true;
+        setSyncStatus('正在同步到 GitHub，请稍候…', 'busy');
+        refreshRecords();
+        window.LRSync.push().then(function (r) {
+          syncBusy = false;
+          setSyncStatus('同步成功：云端共 ' + r.total + ' 条记录' +
+            '（已按「推荐日期 + 号码」去重）。', 'ok');
+          refreshRecords();
+        }, function (err) {
+          syncBusy = false;
+          var msg = (err && err.message) || '同步失败';
+          setSyncStatus('同步失败：' + msg +
+            (err && err.auth ? '（请检查 Token 是否有效、是否勾选本仓库 Contents 读写权限）' : ''), 'fail');
+          refreshRecords();
+        });
+        return;
+      }
       var del = t.closest && t.closest('[data-del]');
       if (del) {
         e.stopPropagation();

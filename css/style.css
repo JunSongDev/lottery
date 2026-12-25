@@ -991,7 +991,14 @@ body.page-dragging .page-view { transition: none; }
 .gh-token:focus { border-color: rgba(147, 197, 253, .6); }
 .rec-sync-actions { display: flex; gap: 8px; margin-top: 10px; }
 .rec-sync-actions .btn-ghost, .rec-sync-actions .btn-primary { padding: 10px; font-size: 13px; }
-.rec-sync-status { margin-top: 9px !important; font-size: 11.5px; color: #93c5fd; }
+.rec-sync-status {
+  margin-top: 9px !important; font-size: 11.5px; font-weight: 600;
+  color: #93c5fd; padding: 8px 10px; border-radius: 8px;
+  background: rgba(147, 197, 253, .09); border: 1px solid rgba(147, 197, 253, .25);
+}
+.rec-sync-status.ok { color: #6ee7b7; background: rgba(16, 185, 129, .12); border-color: rgba(110, 231, 183, .32); }
+.rec-sync-status.fail { color: #fca5a5; background: rgba(239, 68, 68, .12); border-color: rgba(252, 165, 165, .32); }
+.rec-sync-status.busy { color: #93c5fd; }
 .btn-primary[disabled] { opacity: .6; cursor: default; }
 
 /* 核对页 */
