@@ -865,6 +865,10 @@
       at: now.getTime()
     });
     syncRecEntry();
+    // 已配置 GitHub Token 时静默同步新记录（失败不影响本地留档）
+    if (window.LRSync && window.LRSync.hasToken()) {
+      window.LRSync.push().catch(function () { /* 静默降级 */ });
+    }
     return item;
   }
 
@@ -874,6 +878,31 @@
   }
 
   /* ---------- 二级页：推荐记录列表 ---------- */
+
+  // 云端同步区块（GitHub 仓库 data/records.json）：token 只存本机，不进仓库
+  var syncStatus = '';
+  var syncBusy = false;
+  function syncBoxHtml() {
+    if (!window.LRSync) return '';
+    var has = window.LRSync.hasToken();
+    return '<div class="card rec-sync">' +
+      '<div class="rec-sync-title">云端同步（GitHub）</div>' +
+      '<p class="muted small">推荐记录默认只存本机浏览器。首次同步请先填入你自己的 GitHub Token' +
+      '（仅需 <code>JunSongDev/lottery</code> 的 Contents 读写权限），本地历史记录会按' +
+      '「推荐日期 + 号码」去重后上传。Token 只保存在本机浏览器，不写入仓库或页面源码，' +
+      '也不会回填到下方输入框。</p>' +
+      '<p class="muted small">' + (has ? '本机已保存 Token，可直接一键同步；如需更换请重新填写。'
+        : '本机尚未保存 Token，同步前必须先填写。') + '</p>' +
+      '<input type="password" id="gh-token" class="gh-token" autocomplete="new-password" ' +
+      'placeholder="粘贴 GitHub Token（不显示、不回填）" value="">' +
+      '<div class="rec-sync-actions">' +
+      '<button class="btn-ghost" id="btn-gh-save">' + (has ? '更新 Token' : '保存 Token') + '</button>' +
+      '<button class="btn-primary" id="btn-gh-sync"' + (syncBusy ? ' disabled' : '') + '>' +
+      (syncBusy ? '同步中…' : '一键同步') + '</button>' +
+      '</div>' +
+      (syncStatus ? '<p class="rec-sync-status">' + esc(syncStatus) + '</p>' : '') +
+      '</div>';
+  }
 
   function recordsListHtml() {
     var items = window.LR.list();
@@ -914,7 +943,7 @@
       '<button class="btn-ghost" id="btn-back-2">返回</button>' +
       (n ? '<button class="btn-ghost danger" id="btn-rec-clear">清空全部</button>' : '') +
       '</div></div>' +
-      '<div class="page-scroll">' + recordsListHtml() + '</div>';
+      '<div class="page-scroll">' + syncBoxHtml() + recordsListHtml() + '</div>';
   }
 
   function showRecordsPage(opts) {
@@ -930,6 +959,53 @@
         refreshRecords();
       });
     }
+    var save = $('#btn-gh-save', el);
+    if (save) save.addEventListener('click', function () {
+      var inp = $('#gh-token', el);
+      var v = inp ? inp.value.trim() : '';
+      if (!v) {
+        syncStatus = '请先填写 GitHub Token（输入框不会显示已保存的 Token）。';
+        refreshRecords();
+        return;
+      }
+      var ok = window.LRSync && window.LRSync.setToken(v);
+      syncStatus = ok ? 'Token 已保存在本机浏览器。' : '无法保存 Token（浏览器存储不可用）。';
+      if (inp) inp.value = '';
+      refreshRecords();
+    });
+    var sync = $('#btn-gh-sync', el);
+    if (sync) sync.addEventListener('click', function () {
+      if (!window.LRSync) return;
+      var inp = $('#gh-token', el);
+      var v = inp ? inp.value.trim() : '';
+      // 输入框有值：视为新填入的 Token，先保存再用它同步；留空则沿用本机已保存的
+      if (v) {
+        if (!window.LRSync.setToken(v)) {
+          syncStatus = '无法保存 Token（浏览器存储不可用）。';
+          refreshRecords();
+          return;
+        }
+        if (inp) inp.value = '';
+      }
+      if (!window.LRSync.hasToken()) {
+        syncStatus = '同步前必须先填写 GitHub Token。';
+        refreshRecords();
+        return;
+      }
+      syncBusy = true;
+      syncStatus = '正在同步…';
+      refreshRecords();
+      window.LRSync.push().then(function (r) {
+        syncBusy = false;
+        syncStatus = '同步完成：云端共 ' + r.total + ' 条（已按推荐日期 + 号码去重）。';
+        refreshRecords();
+      }, function (err) {
+        syncBusy = false;
+        var msg = (err && err.message) || '同步失败';
+        syncStatus = '同步失败：' + msg + (err && err.auth ? '（请检查 Token 是否有效、是否勾选本仓库 Contents 权限）' : '');
+        refreshRecords();
+      });
+    });
     bindRecordsEvents(el);
   }
 
@@ -937,7 +1013,7 @@
     var el = $('#page-rec-list');
     if (!el) return;
     var view = $('.page-scroll', el);
-    if (view) view.innerHTML = recordsListHtml();
+    if (view) view.innerHTML = syncBoxHtml() + recordsListHtml();
     var note = $('#rec-count-note', el);
     if (note) {
       note.textContent = '共 ' + recCount() + ' 条 · 最多 ' + (window.LR ? window.LR.MAX : 200) + ' 条';
@@ -2773,6 +2849,12 @@
     switchTab('recommend');
     // 首页渲染完成后再去核对最新开奖：失败也只是"没更新"，不影响任何功能
     syncLive();
+    // 静默拉取云端推荐记录，把其它设备上传的记录合并进本机（去重后刷新计数）
+    if (window.LRSync) {
+      window.LRSync.pull().then(function (r) {
+        if (r.ok && r.added) syncRecEntry();
+      });
+    }
   }
 
   if (document.readyState === 'loading') {

@@ -43,10 +43,11 @@
     } catch (e) { memory = o; return false; }   // 配额满：退回内存，不打断用户
   }
 
-  // 内容签名：同一批号码（同一推荐结果）重复打开结果页时不该再记一条
+  // 内容签名 / 去重键：推荐日期 + 号码内容（"时间 + 推荐号"口径）
+  // 同一天同一批号码视为同一条；不同日期即便号码相同也算不同推荐。
   function sigOf(it) {
     if (it && it.sig) return it.sig;
-    return [it && it.kind, it && it.betType, it && it.dtForm,
+    return [it && it.recDate, it && it.kind, it && it.betType, it && it.dtForm,
       JSON.stringify(it && it.bet)].join('|');
   }
 
@@ -106,6 +107,29 @@
 
   function clear() { write({ v: VERSION, items: [] }); }
 
+  // 合并外部记录（云端 / 导入）：按 sigOf 去重，返回新增条数。
+  // 已有记录保留本地原样（含 id / at），只补入不存在的；超出 MAX 淘汰最旧。
+  function merge(items) {
+    if (!items || !items.length) return 0;
+    var o = read();
+    var seen = {};
+    o.items.forEach(function (it) { seen[sigOf(it)] = 1; });
+    var added = 0;
+    items.forEach(function (it) {
+      if (!it || !it.bet) return;
+      var sig = sigOf(it);
+      if (seen[sig]) return;
+      seen[sig] = 1;
+      it.id = it.id || ('r' + Date.now().toString(36) +
+        Math.random().toString(36).slice(2, 6));
+      o.items.push(it);
+      added++;
+    });
+    while (o.items.length > MAX) o.items.shift();
+    write(o);
+    return added;
+  }
+
   root.LR = {
     VERSION: VERSION,
     MAX: MAX,
@@ -113,6 +137,7 @@
     count: count,
     get: get,
     add: add,
+    merge: merge,
     remove: remove,
     clear: clear
   };
