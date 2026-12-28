@@ -1130,6 +1130,56 @@
     return '<div class="bet-groups">' + rows.join('') + '</div>';
   }
 
+  // 奖级对照表：由 LP.RULES 单一数据源生成，派奖 / 追加投注奖金暂留空
+  function prizeTableHtml(kind) {
+    var c = LC.cfg(kind);
+    var rules = (window.LP && window.LP.RULES[kind]) || [];
+    var isDlt = kind === 'dlt';
+
+    // 一个中奖条件的球点行：实心 = 命中，空心 = 未中
+    function condLine(m, s) {
+      var dots = '';
+      for (var i = 0; i < c.mainCount; i++) {
+        dots += '<i class="pt-dot main' + (i < m ? ' on' : '') + '"></i>';
+      }
+      dots += '<i class="pt-sep">+</i>';
+      for (var j = 0; j < c.specialCount; j++) {
+        dots += '<i class="pt-dot special' + (j < s ? ' on' : '') + '"></i>';
+      }
+      return '<div class="pt-cond-line">' + dots + '</div>';
+    }
+
+    var head = isDlt
+      ? '<tr><th>奖级</th><th>中奖条件</th><th>奖池8亿以下</th><th>奖池8亿及以上</th></tr>'
+      : '<tr><th>奖级</th><th>单注奖金</th><th>中奖条件</th></tr>';
+
+    var rows = rules.map(function (r) {
+      var conds = window.LP.conditionsOf(kind, r);
+      var condHtml = conds.map(function (x) { return condLine(x.main, x.special); }).join('');
+      var lt8 = window.LP.amountOf(r, 'lt8');
+      var ge8 = window.LP.amountOf(r, 'ge8');
+      var amtHtml;
+      if (isDlt) {
+        amtHtml = r.float
+          ? '<td class="pt-amt" colspan="2">浮动奖</td>'
+          : '<td class="pt-amt' + (checkTier === 'lt8' ? ' active' : '') + '">' +
+            lt8.toLocaleString() + '元</td>' +
+            '<td class="pt-amt' + (checkTier === 'ge8' ? ' active' : '') + '">' +
+            (ge8 != null ? ge8.toLocaleString() + '元' : '') + '</td>';
+      } else {
+        amtHtml = '<td class="pt-amt">' + (r.float ? '浮动' : lt8.toLocaleString() + '元') + '</td>';
+      }
+      return '<tr' + (r.float ? ' class="pt-float"' : '') + '>' +
+        '<td class="pt-level">' + r.name + '</td>' +
+        (isDlt ? '<td class="pt-cond">' + condHtml + '</td>' + amtHtml
+          : amtHtml + '<td class="pt-cond">' + condHtml + '</td>') +
+        '</tr>';
+    }).join('');
+
+    return '<div class="pt-wrap"><table class="pt-table"><thead>' + head +
+      '</thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
   function checkBodyHtml(it) {
     var draw = window.LP.findDraw(it.kind, it.target);
     var res = draw ? window.LP.check(it.kind, it.bet, draw, { tier: checkTier }) : null;
@@ -1221,6 +1271,17 @@
         '</div>';
     }
 
+    // 奖级对照表：按当前记录的玩法展示官方奖级 / 中奖条件 / 单注奖金
+    // 派奖（双色球福运奖、大乐透追加投注奖金）暂不列入，留空
+    var prizeTableCard = '<div class="card">' +
+      '<div class="card-head"><h3>' + esc(it.kindName) + '奖级对照表</h3>' +
+      '<span class="head-actions"><span class="badge">官方现行规则</span></span></div>' +
+      prizeTableHtml(it.kind) +
+      '<p class="hint">实心球为命中个数，空心为未中；' +
+      (it.kind === 'dlt' ? '奖金分「奖池 8 亿以下 / 及以上」两档；' : '') +
+      '一、二等奖为浮动奖，派奖 / 追加投注奖金暂未列入。</p>' +
+      '</div>';
+
     var footCard = '<div class="card">' +
       '<div class="rec-item-actions">' +
       '<button class="copy-btn" id="btn-check-copy">复制号码</button>' +
@@ -1231,7 +1292,7 @@
       '</div>';
 
     return banner + '<div class="card">' + infoHtml + '</div>' +
-      drawCard + tierCard + betCard + detailCard + footCard;
+      drawCard + tierCard + betCard + detailCard + prizeTableCard + footCard;
   }
 
   function checkPageHtml(it) {

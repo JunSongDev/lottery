@@ -66,6 +66,20 @@
 
   function rulesOf(kind) { return RULES[kind] || []; }
 
+  // 枚举某奖级的全部中奖条件（主区命中 m、特别区命中 s），
+  // 按主区命中数降序、特别区命中数降序，顺序与官方奖级对照表一致。
+  // 供奖级对照表渲染球点，与核对逻辑共用 RULES，保证单一数据源。
+  function conditionsOf(kind, rule) {
+    var c = root.LC.cfg(kind);
+    var out = [];
+    for (var m = c.mainCount; m >= 0; m--) {
+      for (var s = c.specialCount; s >= 0; s--) {
+        if (rule.hit(m, s)) out.push({ main: m, special: s });
+      }
+    }
+    return out;
+  }
+
   // 返回奖级编号，0 = 未中奖
   function levelOf(kind, mainHit, specHit) {
     var list = rulesOf(kind);
@@ -217,6 +231,7 @@
     RULES: RULES,
     MAX_EXPAND: MAX_EXPAND,
     amountOf: amountOf,
+    conditionsOf: conditionsOf,
     levelOf: levelOf,
     hitCount: hitCount,
     kSubsets: kSubsets,

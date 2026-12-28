@@ -1071,3 +1071,27 @@ body.page-dragging .page-view { transition: none; }
   background: rgba(99, 102, 241, .12); border: 1px solid rgba(129, 140, 248, .28);
 }
 .chk-float b { color: #c7d2fe; }
+
+/* 奖级对照表 */
+.pt-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; }
+.pt-table {
+  width: 100%; border-collapse: collapse; font-size: 11.5px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.pt-table th, .pt-table td {
+  padding: 8px 6px; border: 1px solid var(--line); text-align: center;
+}
+.pt-table th { background: rgba(255, 255, 255, .06); color: var(--text-2); font-weight: 700; }
+.pt-table td.pt-level { font-weight: 700; color: #dbe4ff; }
+.pt-table td.pt-amt { color: var(--text-2); }
+.pt-table td.pt-amt.active { background: rgba(99, 102, 241, .13); color: #dbe4ff; font-weight: 700; }
+.pt-table tr.pt-float td.pt-level { color: #ffd9a8; }
+.pt-cond-line { display: flex; align-items: center; justify-content: center; gap: 3px; line-height: 1.9; }
+.pt-dot {
+  width: 9px; height: 9px; border-radius: 50%; flex: none;
+  border: 1px solid currentColor; opacity: .32;
+}
+.pt-dot.main { color: #fb7185; }
+.pt-dot.special { color: #60a5fa; }
+.pt-dot.on { background: currentColor; opacity: 1; }
+.pt-sep { color: var(--text-3); font-style: normal; margin: 0 2px; font-size: 10px; }
