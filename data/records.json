@@ -9,6 +9,36 @@
       "bet": {
         "type": "compound",
         "main": [
+          1,
+          4,
+          15,
+          22,
+          28,
+          30,
+          33
+        ],
+        "special": [
+          6,
+          14
+        ],
+        "tickets": []
+      },
+      "recDate": "2026-12-29",
+      "target": "2026-12-29",
+      "combos": 14,
+      "cost": 28,
+      "text": "01 04 15 22 28 30 33 + 06 14",
+      "at": 1798542375872,
+      "id": "rmy8loywwoi76"
+    },
+    {
+      "kind": "ssq",
+      "kindName": "双色球",
+      "betType": "compound",
+      "dtForm": "",
+      "bet": {
+        "type": "compound",
+        "main": [
           3,
           5,
           16,
